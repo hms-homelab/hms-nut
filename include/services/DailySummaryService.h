@@ -61,6 +61,9 @@ public:
     /// Publish HA MQTT discovery config for the summary sensor
     void publishDiscovery();
 
+    /// Publish a summary to the sensor's state topic (QoS 1, not retained)
+    void publishSummary(const std::string& summary);
+
     /// Manually trigger summary generation for a specific date (YYYY-MM-DD)
     bool generateSummary(const std::string& date);
 

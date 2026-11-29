@@ -5,6 +5,32 @@ All notable changes to HMS-NUT will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.3] - 2026-11-28
+
+### Fixed
+- **The daily energy summary is no longer retained.** It was published to
+  `homeassistant/sensor/hms_nut/daily_energy_summary/state` with the retain flag, so the broker
+  kept the last summary and replayed it to every new subscriber. Home Assistant subscribes
+  afresh each time it starts, so an automation triggered by that topic (a notification of the
+  summary, for instance) fired again with the old summary after every Home Assistant restart.
+  The summary is a one-shot daily result and now goes out with retain off: subscribers
+  connected when it is published get it, later ones do not. The discovery config stays
+  retained, so the sensor is still created. After a Home Assistant restart the sensor has no
+  state until the next summary, which loses little: a summary is normally longer than Home
+  Assistant's 255-character state limit, so the sensor could not hold it as its state anyway.
+  A summary retained by an earlier version stays on the broker until it is cleared, for
+  example with
+  `mosquitto_pub -h <broker> -r -n -t homeassistant/sensor/hms_nut/daily_energy_summary/state`.
+
+### Tests
+- New `test_daily_summary_mqtt` (CTest `DailySummaryMqttTests`; like the other MQTT tests it
+  needs `HMS_NUT_TEST_MQTT_HOST` and skips without it). It publishes a summary through
+  `DailySummaryService`, checks that a subscriber connected beforehand receives it, then that
+  a new subscriber gets the retained discovery config but no summary. It fails on 1.4.2 (the
+  new subscriber is handed the retained summary) and passes here. The publish step is split
+  out of `generateSummary()` into `publishSummary()` so the test can drive it without an LLM
+  or a database.
+
 ## [1.4.2] - 2026-10-04
 
 ### Fixed

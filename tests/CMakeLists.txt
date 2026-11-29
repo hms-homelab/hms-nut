@@ -167,6 +167,30 @@ target_include_directories(test_daily_summary PRIVATE
     ${hms_shared_SOURCE_DIR}/llm/include
 )
 
+# Daily summary MQTT publish tests (needs a test broker; no LLM or database)
+add_executable(test_daily_summary_mqtt
+    test_daily_summary_mqtt.cpp
+    ${CMAKE_SOURCE_DIR}/../src/services/DailySummaryService.cpp
+    ${CMAKE_SOURCE_DIR}/../src/mqtt/MqttClient.cpp
+    ${CMAKE_SOURCE_DIR}/../src/database/DatabaseService.cpp
+    ${CMAKE_SOURCE_DIR}/../src/nut/UpsData.cpp
+)
+target_link_libraries(test_daily_summary_mqtt
+    GTest::GTest
+    GTest::Main
+    jsoncpp_lib
+    hms_llm_test
+    ${PAHO_MQTTPP3_LIB}
+    ${PAHO_MQTT3AS_LIB}
+    ${PQXX_LIB}
+    ${PQ_LIB}
+    pthread
+)
+target_include_directories(test_daily_summary_mqtt PRIVATE
+    ${CMAKE_SOURCE_DIR}/../include
+    ${hms_shared_SOURCE_DIR}/llm/include
+)
+
 # Device config persistence tests (DB integration; skips without DB_PASSWORD)
 add_executable(test_device_config_db
     test_device_config_db.cpp
@@ -194,12 +218,13 @@ add_test(NAME HAStatusSubscriptionTests COMMAND test_ha_status_subscription)
 add_test(NAME AsyncSubscriptionTests COMMAND test_async_subscriptions)
 add_test(NAME HTTPEndpointTests COMMAND test_http_endpoints)
 add_test(NAME DailySummaryTests COMMAND test_daily_summary)
+add_test(NAME DailySummaryMqttTests COMMAND test_daily_summary_mqtt)
 add_test(NAME DeviceConfigDbTests COMMAND test_device_config_db)
 
 # The broker tests exercise MqttClient's threading; a deadlock there must fail
 # the run, not freeze it.
 set_tests_properties(NutBridgeRepublishTests HAStatusSubscriptionTests AsyncSubscriptionTests
-    PROPERTIES TIMEOUT 120)
+    DailySummaryMqttTests PROPERTIES TIMEOUT 120)
 
 # Daily Summary E2E tests (requires running service + Ollama)
 add_executable(test_daily_summary_e2e

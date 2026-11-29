@@ -120,6 +120,20 @@ void DailySummaryService::publishDiscovery() {
     std::cout << "🤖 DailySummary: Published HA discovery config" << std::endl;
 }
 
+void DailySummaryService::publishSummary(const std::string& summary) {
+    // Not retained: the summary is a one-shot daily result. The broker would
+    // replay a retained copy to every new subscriber, and Home Assistant
+    // subscribes afresh each time it starts, so automations triggered by this
+    // topic fired again after every restart. The discovery config stays retained.
+    std::string state_topic = "homeassistant/sensor/hms_nut/daily_energy_summary/state";
+    if (mqtt_client_ && mqtt_client_->isConnected()) {
+        mqtt_client_->publish(state_topic, summary, 1, false);
+        std::cout << "🤖 DailySummary: Published to " << state_topic << std::endl;
+    } else {
+        std::cerr << "⚠️  DailySummary: MQTT not connected, summary not published" << std::endl;
+    }
+}
+
 void DailySummaryService::timerLoop() {
     std::cout << "🤖 DailySummary: Timer thread started" << std::endl;
 
@@ -195,14 +209,7 @@ bool DailySummaryService::generateSummary(const std::string& date) {
     std::string summary = *result;
     std::cout << "🤖 DailySummary: Got summary (" << summary.size() << " chars)" << std::endl;
 
-    // Publish to MQTT
-    std::string state_topic = "homeassistant/sensor/hms_nut/daily_energy_summary/state";
-    if (mqtt_client_ && mqtt_client_->isConnected()) {
-        mqtt_client_->publish(state_topic, summary, 1, true);
-        std::cout << "🤖 DailySummary: Published to " << state_topic << std::endl;
-    } else {
-        std::cerr << "⚠️  DailySummary: MQTT not connected, summary not published" << std::endl;
-    }
+    publishSummary(summary);
 
     // Persist so the web UI can show summary history, not just the most recent
     // one since process start. A DB failure must not fail the whole generation —
